@@ -129,6 +129,7 @@ type Client struct {
 
 	// WebhookEndpoints manages outbound webhook subscriptions.
 	Conversations    *ConversationsService
+	PaymentLinks     *PaymentLinksService
 	WebhookEndpoints *WebhookEndpointsService
 
 	// Suppressions manages the workspace's do-not-contact list, enforced
@@ -233,6 +234,7 @@ func NewClient(opts ...Option) (*Client, error) {
 	}
 	c.Events = &EventsService{client: c}
 	c.Conversations = &ConversationsService{client: c}
+	c.PaymentLinks = &PaymentLinksService{client: c}
 	c.WebhookEndpoints = &WebhookEndpointsService{client: c}
 	c.Suppressions = &SuppressionsService{client: c}
 	c.Reports = &ReportsService{client: c}
