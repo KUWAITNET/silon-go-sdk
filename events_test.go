@@ -1,6 +1,7 @@
 package silon
 
 import (
+	"encoding/json"
 	"iter"
 	"testing"
 	"time"
@@ -171,5 +172,92 @@ func TestEventsListAutoPagingIsLazy(t *testing.T) {
 	}
 	if m.callCount() != 2 {
 		t.Errorf("calls = %d, want 2", m.callCount())
+	}
+}
+
+// The inbox event shapes (message.received / conversation.*) — every field is
+// hand-mapped from snake_case, so a typo silently yields a nil field.
+const inboxEventJSON = `{
+  "id": "evt_inbox1", "object": "event", "type": "message.received",
+  "livemode": true, "api_version": "2026-06-28",
+  "data": {
+    "id": "1615", "object": "message",
+    "conversation_id": "6f1c9d2e-0000-4000-8000-000000000001",
+    "body": "do you deliver to Salmiya?", "direction": "inbound",
+    "author": "customer",
+    "conversation": {"id": "6f1c9d2e-0000-4000-8000-000000000001",
+                     "object": "conversation", "channel": "whatsapp",
+                     "status": "open", "labels": ["vip"], "unread": 1}
+  }
+}`
+
+const conversationEventJSON = `{
+  "id": "evt_conv1", "object": "event", "type": "conversation.assigned",
+  "livemode": true,
+  "data": {
+    "id": "6f1c9d2e-0000-4000-8000-000000000001", "object": "conversation",
+    "channel": "whatsapp", "status": "open", "priority": "high",
+    "subject": "Ada", "labels": ["vip", "refund"], "unread": 0,
+    "archived": false, "assignee_id": 7, "team_id": null,
+    "created": "2026-07-26T09:00:00Z", "updated": "2026-07-26T10:05:00Z",
+    "reason": "transfer", "previous_assignee_id": 3
+  }
+}`
+
+func TestEventDataMessageReceived(t *testing.T) {
+	var ev Event
+	if err := json.Unmarshal([]byte(inboxEventJSON), &ev); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	d := ev.Data
+	if d.ID == nil || *d.ID != "1615" {
+		t.Errorf("ID = %v, want \"1615\" (a string on every event type)", d.ID)
+	}
+	if d.Body == nil || *d.Body != "do you deliver to Salmiya?" {
+		t.Errorf("Body = %v", d.Body)
+	}
+	if d.ConversationID == nil || *d.ConversationID != "6f1c9d2e-0000-4000-8000-000000000001" {
+		t.Errorf("ConversationID = %v", d.ConversationID)
+	}
+	if d.Direction == nil || *d.Direction != "inbound" {
+		t.Errorf("Direction = %v", d.Direction)
+	}
+	if d.Author == nil || *d.Author != "customer" {
+		t.Errorf("Author = %v", d.Author)
+	}
+	if d.Conversation == nil {
+		t.Fatal("Conversation not decoded — the thread must ride along")
+	}
+	if d.Conversation.Status != "open" {
+		t.Errorf("Conversation.Status = %q", d.Conversation.Status)
+	}
+}
+
+func TestEventDataConversationAssigned(t *testing.T) {
+	var ev Event
+	if err := json.Unmarshal([]byte(conversationEventJSON), &ev); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	d := ev.Data
+	if d.Reason == nil || *d.Reason != "transfer" {
+		t.Errorf("Reason = %v", d.Reason)
+	}
+	if d.PreviousAssigneeID == nil || *d.PreviousAssigneeID != 3 {
+		t.Errorf("PreviousAssigneeID = %v", d.PreviousAssigneeID)
+	}
+	if d.AssigneeID == nil || *d.AssigneeID != 7 {
+		t.Errorf("AssigneeID = %v", d.AssigneeID)
+	}
+	if d.Priority == nil || *d.Priority != "high" {
+		t.Errorf("Priority = %v", d.Priority)
+	}
+	if len(d.Labels) != 2 || d.Labels[0] != "vip" {
+		t.Errorf("Labels = %v", d.Labels)
+	}
+	if d.Updated == nil || d.Updated.Year() != 2026 {
+		t.Errorf("Updated = %v", d.Updated)
+	}
+	if d.TeamID != nil {
+		t.Errorf("TeamID = %v, want nil", d.TeamID)
 	}
 }

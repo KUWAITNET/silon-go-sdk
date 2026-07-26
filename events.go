@@ -12,10 +12,17 @@ const eventsPath = "/api/v1/events"
 
 // EventData is the "data" payload carried inside an event envelope.
 //
-// The shape varies by the envelope's Type — message.delivered /
-// message.failed carry a settled-message snapshot, while
-// broadcast.completed carries aggregate counts. Every field is therefore
-// optional; branch on the parent envelope's Type.
+// The shape varies by the envelope's Type:
+//
+//   - message.delivered / message.failed: a settled-message snapshot.
+//   - broadcast.completed: aggregate counts.
+//   - message.received: the inbound message, with the whole thread under
+//     Conversation so no follow-up read is needed.
+//   - conversation.created / .status_changed / .assigned: the conversation
+//     itself, exactly as Conversations.Get returns it.
+//
+// This is a flattened union of all of those, so every field is optional —
+// branch on the parent envelope's Type. ID is a string on every type.
 type EventData struct {
 	ID          *string    `json:"id,omitempty"`
 	Object      *string    `json:"object,omitempty"`
@@ -37,6 +44,31 @@ type EventData struct {
 	TargetCount *int `json:"target_count,omitempty"`
 	Sent        *int `json:"sent,omitempty"`
 	Failed      *int `json:"failed,omitempty"`
+
+	// message.received only. Direction is always "inbound" and Author always
+	// "customer" — the event fires for customer messages exclusively.
+	Body           *string       `json:"body,omitempty"`
+	ConversationID *string       `json:"conversation_id,omitempty"`
+	Direction      *string       `json:"direction,omitempty"`
+	Author         *string       `json:"author,omitempty"`
+	Conversation   *Conversation `json:"conversation,omitempty"`
+
+	// conversation.* only. Channel / ClientID / ExternalID / Status above
+	// carry the conversation's meaning on these types.
+	Priority           *string    `json:"priority,omitempty"`
+	Subject            *string    `json:"subject,omitempty"`
+	Labels             []string   `json:"labels,omitempty"`
+	Unread             *int       `json:"unread,omitempty"`
+	Archived           *bool      `json:"archived,omitempty"`
+	AssigneeID         *int       `json:"assignee_id,omitempty"`
+	TeamID             *int       `json:"team_id,omitempty"`
+	SnoozedUntil       *time.Time `json:"snoozed_until,omitempty"`
+	ResolvedAt         *time.Time `json:"resolved_at,omitempty"`
+	Created            *time.Time `json:"created,omitempty"`
+	Updated            *time.Time `json:"updated,omitempty"`
+	PreviousStatus     *string    `json:"previous_status,omitempty"`
+	Reason             *string    `json:"reason,omitempty"`
+	PreviousAssigneeID *int       `json:"previous_assignee_id,omitempty"`
 }
 
 // Event is an event envelope — the exact JSON returned by the Events API
@@ -47,7 +79,8 @@ type Event struct {
 
 	Object string `json:"object,omitempty"`
 
-	// Type is "message.delivered" / "message.failed" / "broadcast.completed".
+	// Type is the event type, e.g. "message.delivered", "message.received"
+	// or "conversation.status_changed".
 	Type string `json:"type"`
 
 	// Livemode is false when the event was produced by a test-mode
