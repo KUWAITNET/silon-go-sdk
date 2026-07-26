@@ -239,7 +239,9 @@ func (s *ConversationsService) Update(ctx context.Context, conversationID string
 		body["priority"] = *params.Priority
 	}
 	if params.Unassign {
-		body["assignee_id"] = nil
+		// Sent as a flag rather than an explicit null so every SDK can express
+		// it (most strip nulls when serializing).
+		body["unassign"] = true
 	} else if params.AssigneeID != nil {
 		body["assignee_id"] = *params.AssigneeID
 	}

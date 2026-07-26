@@ -132,7 +132,7 @@ func TestConversationsUpdateSendsOnlySuppliedFields(t *testing.T) {
 	}
 }
 
-func TestConversationsUpdateUnassignSendsNull(t *testing.T) {
+func TestConversationsUpdateUnassignSendsFlag(t *testing.T) {
 	m := newMockAPI(t, always(jsonStub(200, conversationJSON)))
 	c := newTestClient(t, m)
 
@@ -142,9 +142,8 @@ func TestConversationsUpdateUnassignSendsNull(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := m.lastCall(t).jsonBody(t)
-	v, present := body["assignee_id"]
-	if !present || v != nil {
-		t.Errorf("assignee_id = %v (present=%v), want explicit null", v, present)
+	if body["unassign"] != true {
+		t.Errorf("body = %v, want the unassign flag", body)
 	}
 }
 
