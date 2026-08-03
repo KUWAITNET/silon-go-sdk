@@ -70,6 +70,12 @@ type BroadcastCreateParams struct {
 	// ExtraBody["send_at"] instead.
 	SendAt *time.Time
 
+	// Category declares what this broadcast is: "marketing" honours
+	// List-Unsubscribe opt-outs, "transactional" — the server default when
+	// empty — passes them. A promotional broadcast should set "marketing",
+	// or unsubscribed recipients stay in the audience.
+	Category string
+
 	// IdempotencyKey is sent as the Idempotency-Key header. When empty, a
 	// UUIDv4 is generated — the header is ALWAYS sent, and the same value
 	// is replayed on every retry attempt, so a retry can never double-send.
@@ -117,6 +123,9 @@ func (p BroadcastCreateParams) body() map[string]any {
 	}
 	if p.SendAt != nil {
 		body["send_at"] = p.SendAt.Format(time.RFC3339Nano)
+	}
+	if p.Category != "" {
+		body["category"] = p.Category
 	}
 	for k, v := range p.ExtraBody {
 		body[k] = v

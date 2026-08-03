@@ -81,6 +81,15 @@ type MessageSendParams struct {
 	// suppression_overridden: true.
 	OverrideSuppression *bool
 
+	// Category declares what this message is, which decides whether a soft
+	// opt-out applies. "marketing" honours List-Unsubscribe opt-outs
+	// (marketing-scope suppressions); "transactional" — the server default
+	// when empty — passes them, so receipts and service notices still reach
+	// someone who unsubscribed. Declare "marketing" on promotional sends:
+	// hard suppressions (bounce, STOP, manual) block either way, but an
+	// undeclared promotional send WILL reach unsubscribed recipients.
+	Category string
+
 	// IdempotencyKey is sent as the Idempotency-Key header. When empty, a
 	// UUIDv4 is generated — the header is ALWAYS sent, and the same value
 	// is replayed on every retry attempt, so a retry can never double-send.
@@ -139,6 +148,9 @@ func (p MessageSendParams) body() (map[string]any, error) {
 	}
 	if p.OverrideSuppression != nil {
 		body["override_suppression"] = *p.OverrideSuppression
+	}
+	if p.Category != "" {
+		body["category"] = p.Category
 	}
 	for k, v := range p.ExtraBody {
 		body[k] = v
@@ -211,6 +223,12 @@ type MessageBatchParams struct {
 	// via MessagesService.Send, which supports per-message Cancel).
 	SendAt *time.Time
 
+	// Category declares what every message in this batch is (envelope-level,
+	// like SendAt): "marketing" honours List-Unsubscribe opt-outs,
+	// "transactional" — the server default when empty — passes them. Rows
+	// needing different categories belong in different batches.
+	Category string
+
 	// IdempotencyKey is sent as the Idempotency-Key header. When empty, a
 	// UUIDv4 is generated — the header is ALWAYS sent, and the same value
 	// is replayed on every retry attempt, so a retry can never double-send.
@@ -269,6 +287,9 @@ func (p MessageBatchParams) body() (map[string]any, error) {
 	}
 	if p.SendAt != nil {
 		body["send_at"] = p.SendAt.Format(time.RFC3339Nano)
+	}
+	if p.Category != "" {
+		body["category"] = p.Category
 	}
 	for k, v := range p.ExtraBody {
 		body[k] = v

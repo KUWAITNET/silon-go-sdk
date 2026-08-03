@@ -41,6 +41,10 @@ type Suppression struct {
 	// "hard_bounce", or "stop".
 	Reason string `json:"reason"`
 
+	// Scope is what this suppression blocks: "all" (every message) or
+	// "marketing" (only sends declared Category "marketing").
+	Scope string `json:"scope"`
+
 	// Livemode is false when the row was created by an sk_test_ key —
 	// test suppressions gate test sends only, live ones live sends.
 	Livemode bool `json:"livemode"`
@@ -119,6 +123,12 @@ type SuppressionCreateParams struct {
 	// SuppressionReason* constants. Nil lets the server default to
 	// "manual".
 	Reason *string
+
+	// Scope is what the suppression blocks: "all" (every message) or
+	// "marketing" (only sends declared Category "marketing"). Nil lets the
+	// server derive it from Reason — "unsubscribe" becomes "marketing",
+	// everything else "all".
+	Scope *string
 }
 
 // List pages through the workspace's suppression list, newest first
@@ -145,6 +155,9 @@ func (s *SuppressionsService) Create(ctx context.Context, params SuppressionCrea
 	}
 	if params.Reason != nil {
 		body["reason"] = *params.Reason
+	}
+	if params.Scope != nil {
+		body["scope"] = *params.Scope
 	}
 	var out Suppression
 	if err := s.client.post(ctx, suppressionsPath, body, nil, &out); err != nil {
