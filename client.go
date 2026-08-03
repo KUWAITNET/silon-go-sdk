@@ -19,7 +19,13 @@ const DefaultTimeout = 30 * time.Second
 
 // DefaultMaxRetries is how many times a failed retryable request is retried
 // when WithMaxRetries is not used.
-const DefaultMaxRetries = 2
+//
+// Sized against a server restart, not a blip. A Silon install can be a single
+// host, so an upgrade or reboot takes the API away for tens of seconds and
+// answers 503 + Retry-After meanwhile. Six retries covers ~31s
+// (0.5+1+2+4+8+16); the previous default of 2 covered ~1.5s, so a routine
+// restart reached callers as a hard failure.
+const DefaultMaxRetries = 6
 
 // Environment variables consulted by NewClient.
 const (

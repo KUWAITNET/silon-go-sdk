@@ -189,11 +189,11 @@ func (c *Client) shouldRetry(method string, hasIdempotencyKey bool, attempt, sta
 	return status == 0 || retryableStatuses[status]
 }
 
-// retryDelay computes min(0.5 * 2^attempt, 8) + jitter(0..0.25) seconds,
+// retryDelay computes min(0.5 * 2^attempt, 30) + jitter(0..0.25) seconds,
 // raised to the server's Retry-After / RateLimit-Reset hint when that is
 // larger, clamped to [0, 30] seconds.
 func (c *Client) retryDelay(respHeaders http.Header, attempt int) time.Duration {
-	delay := math.Min(0.5*math.Exp2(float64(attempt)), 8.0) + mrand.Float64()*0.25
+	delay := math.Min(0.5*math.Exp2(float64(attempt)), maxRetryDelaySeconds) + mrand.Float64()*0.25
 	if respHeaders != nil {
 		if advertised := parseRetryAfter(respHeaders); advertised != nil && *advertised > delay {
 			delay = *advertised
