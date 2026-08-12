@@ -13,8 +13,67 @@ var otpSendResponse = map[string]any{
 	"otp_id":     "018f7c2e-0000-7000-8000-000000000001",
 	"expires_at": "2026-07-02T12:05:00Z",
 	"channel":    "sms",
+	"channels":   []any{"sms"},
 	"livemode":   true,
 	"task_ids":   []any{"t1"},
+}
+
+var otpMultiChannelSendResponse = map[string]any{
+	"otp_id":     "018f7c2e-0000-7000-8000-000000000001",
+	"expires_at": "2026-07-02T12:05:00Z",
+	"channel":    "email",
+	"channels":   []any{"email", "whatsapp"},
+	"livemode":   true,
+	"task_ids":   []any{"t1", "t2"},
+}
+
+func TestOTPSendMultiChannelReturnsOneOTPIDForEveryCopy(t *testing.T) {
+	m := newMockAPI(t, always(jsonStub(202, otpMultiChannelSendResponse)))
+	c := newTestClient(t, m)
+
+	result, err := c.OTP.Send(t.Context(), OTPSendParams{
+		Purpose: "login",
+		To:      map[string]any{"email": "a@b.c", "phone_number": "+96512345678"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// One code, one id to verify — the fan-out is a delivery detail.
+	if result.OTPID != "018f7c2e-0000-7000-8000-000000000001" || result.Channel != "email" {
+		t.Errorf("result = %+v", result)
+	}
+	if !reflect.DeepEqual(result.Channels, []string{"email", "whatsapp"}) {
+		t.Errorf("Channels = %v", result.Channels)
+	}
+	want := map[string]any{
+		"purpose": "login",
+		"to":      map[string]any{"email": "a@b.c", "phone_number": "+96512345678"},
+	}
+	if got := m.lastCall(t).jsonBody(t); !reflect.DeepEqual(got, want) {
+		t.Errorf("body = %v, want %v", got, want)
+	}
+}
+
+func TestOTPSendChannelsEmptyOnOlderServers(t *testing.T) {
+	legacy := map[string]any{
+		"otp_id":     "018f7c2e-0000-7000-8000-000000000001",
+		"expires_at": "2026-07-02T12:05:00Z",
+		"channel":    "sms",
+		"livemode":   true,
+	}
+	m := newMockAPI(t, always(jsonStub(202, legacy)))
+	c := newTestClient(t, m)
+
+	result, err := c.OTP.Send(t.Context(), OTPSendParams{
+		Purpose: "login",
+		To:      map[string]any{"phone_number": "+96512345678"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Channels) != 0 || result.Channel != "sms" {
+		t.Errorf("result = %+v", result)
+	}
 }
 
 func TestOTPSend(t *testing.T) {
@@ -216,6 +275,7 @@ func TestOTPPurposesListsActiveConfigurations(t *testing.T) {
 			map[string]any{
 				"name":        "login",
 				"channel":     "sms",
+				"channels":    []any{"sms"},
 				"description": "",
 				"code_length": 6,
 				"ttl_seconds": 300,
@@ -223,6 +283,7 @@ func TestOTPPurposesListsActiveConfigurations(t *testing.T) {
 			map[string]any{
 				"name":        "verify-wa",
 				"channel":     "whatsapp",
+				"channels":    []any{"whatsapp", "email"},
 				"description": "Operator OTP",
 				"code_length": 8,
 				"ttl_seconds": 600,
@@ -239,14 +300,20 @@ func TestOTPPurposesListsActiveConfigurations(t *testing.T) {
 		t.Fatalf("purposes = %+v", purposes)
 	}
 	want := OTPPurpose{
-		Name:        "verify-wa",
+		Name: "verify-wa",
+		// A purpose can deliver one code over several channels.
 		Channel:     "whatsapp",
+		Channels:    []string{"whatsapp", "email"},
 		Description: "Operator OTP",
 		CodeLength:  8,
 		TTLSeconds:  600,
 	}
-	if purposes[1] != want {
+	// DeepEqual, not ==: OTPPurpose carries a slice, so it is not comparable.
+	if !reflect.DeepEqual(purposes[1], want) {
 		t.Errorf("purposes[1] = %+v, want %+v", purposes[1], want)
+	}
+	if !reflect.DeepEqual(purposes[0].Channels, []string{"sms"}) {
+		t.Errorf("purposes[0].Channels = %v", purposes[0].Channels)
 	}
 
 	last := m.lastCall(t)

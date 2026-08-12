@@ -23,8 +23,11 @@ type OTPSendParams struct {
 	// "login"); it decides the delivery channel, code shape and expiry.
 	Purpose string
 
-	// To targets the recipient: exactly one of "client_id" /
-	// "phone_number" / "email".
+	// To targets the recipient: at least one of "client_id" /
+	// "phone_number" / "email" — one per channel the purpose delivers
+	// over ("phone_number" for whatsapp/sms, "email" for email,
+	// "client_id" for any). Addresses no configured channel can use are
+	// ignored.
 	To map[string]any
 
 	// IdempotencyKey is sent as the Idempotency-Key header. When empty, a
@@ -43,9 +46,16 @@ type OTPSendResult struct {
 	// 410 *APIError (IsGone).
 	ExpiresAt time.Time `json:"expires_at"`
 
-	// Channel is the channel the code was dispatched over (decided by the
-	// purpose), e.g. "sms".
+	// Channel is the primary channel the code was dispatched over
+	// (decided by the purpose), e.g. "sms".
 	Channel string `json:"channel"`
+
+	// Channels lists every channel this one code actually went out over,
+	// primary first (e.g. ["email", "whatsapp"]). It stays one code and
+	// one OTPID — verify once, whichever copy the recipient reads. A
+	// channel that failed to dispatch is absent. Empty against servers
+	// predating multi-channel delivery; fall back to Channel.
+	Channels []string `json:"channels,omitempty"`
 
 	// Livemode is false when the OTP was issued by a test-mode (sk_test_)
 	// request — the code is never dispatched and only the magic code
@@ -88,8 +98,14 @@ type OTPPurpose struct {
 	// OTPService.Send.
 	Name string `json:"name"`
 
-	// Channel is the delivery channel: "whatsapp" / "sms" / "email".
+	// Channel is the primary delivery channel: "whatsapp" / "sms" / "email".
 	Channel string `json:"channel"`
+
+	// Channels lists every channel one code is delivered over, primary
+	// first. More than one entry means a single code arrives by each of
+	// them, and Send must carry a recipient each accepts. Empty against
+	// servers predating multi-channel delivery; fall back to Channel.
+	Channels []string `json:"channels,omitempty"`
 
 	// Description is a human-readable description; may be blank.
 	Description string `json:"description,omitempty"`
@@ -102,9 +118,12 @@ type OTPPurpose struct {
 }
 
 // Send dispatches a one-time password (POST /api/v1/otp/send/, 202). The
-// recipient in params.To must contain exactly one of "client_id" /
+// recipient in params.To must contain at least one of "client_id" /
 // "phone_number" / "email"; the delivery channel is decided by the
-// configured purpose. An Idempotency-Key header is always sent
+// configured purpose, which may deliver one code over several channels —
+// then pass an address each accepts and read Channels on the result for
+// what went out. It stays a single code and a single OTPID to verify.
+// An Idempotency-Key header is always sent
 // (auto-generated UUIDv4 when params.IdempotencyKey is empty), which makes
 // automatic retries safe.
 func (s *OTPService) Send(ctx context.Context, params OTPSendParams) (*OTPSendResult, error) {
