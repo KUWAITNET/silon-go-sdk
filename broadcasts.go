@@ -76,6 +76,19 @@ type BroadcastCreateParams struct {
 	// or unsubscribed recipients stay in the audience.
 	Category string
 
+	// ImageURL is an https:// image shown in the notification (push and
+	// web_push only). Omitted when empty.
+	ImageURL string
+
+	// Actions are up to 3 notification buttons (push and web_push only),
+	// each {"id": ..., "title": ..., "url": ...} with title required; sent
+	// as-is. Omitted when nil.
+	Actions []map[string]any
+
+	// IOSCategory names an iOS notification category the app registered
+	// (push only). Omitted when empty.
+	IOSCategory string
+
 	// IdempotencyKey is sent as the Idempotency-Key header. When empty, a
 	// UUIDv4 is generated — the header is ALWAYS sent, and the same value
 	// is replayed on every retry attempt, so a retry can never double-send.
@@ -126,6 +139,15 @@ func (p BroadcastCreateParams) body() map[string]any {
 	}
 	if p.Category != "" {
 		body["category"] = p.Category
+	}
+	if p.ImageURL != "" {
+		body["image_url"] = p.ImageURL
+	}
+	if p.Actions != nil {
+		body["actions"] = p.Actions
+	}
+	if p.IOSCategory != "" {
+		body["ios_category"] = p.IOSCategory
 	}
 	for k, v := range p.ExtraBody {
 		body[k] = v

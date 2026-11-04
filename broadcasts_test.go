@@ -496,3 +496,40 @@ func TestBroadcastCreate422ProblemDecodes(t *testing.T) {
 		t.Errorf("calls = %d, want 1 (422 must not be retried)", m.callCount())
 	}
 }
+
+func TestBroadcastCreatePushRichFields(t *testing.T) {
+	m := newMockAPI(t, always(jsonStub(202, acceptedBroadcastCreate)))
+	c := newTestClient(t, m)
+	mustCreateBroadcast(t, c, BroadcastCreateParams{
+		Channel:     "web_push",
+		Audience:    map[string]any{"type": "client_group", "slug": "vip"},
+		Content:     map[string]any{"title": "Sale", "body": "Ends tonight"},
+		ImageURL:    "https://acme.example/sale.png",
+		Actions:     []map[string]any{{"id": "shop", "title": "Shop", "url": "https://acme.example/sale"}},
+		IOSCategory: "PROMO",
+	})
+	body := m.lastCall(t).jsonBody(t)
+	if body["image_url"] != "https://acme.example/sale.png" || body["ios_category"] != "PROMO" {
+		t.Errorf("body = %v", body)
+	}
+	wantActions := []any{map[string]any{"id": "shop", "title": "Shop", "url": "https://acme.example/sale"}}
+	if !reflect.DeepEqual(body["actions"], wantActions) {
+		t.Errorf("actions = %v, want %v", body["actions"], wantActions)
+	}
+}
+
+func TestBroadcastCreatePushRichFieldsOmittedByDefault(t *testing.T) {
+	m := newMockAPI(t, always(jsonStub(202, acceptedBroadcastCreate)))
+	c := newTestClient(t, m)
+	mustCreateBroadcast(t, c, BroadcastCreateParams{
+		Channel:  "web_push",
+		Audience: map[string]any{"type": "client_group", "slug": "vip"},
+		Content:  map[string]any{"body": "Ends tonight"},
+	})
+	body := m.lastCall(t).jsonBody(t)
+	for _, k := range []string{"image_url", "actions", "ios_category"} {
+		if _, ok := body[k]; ok {
+			t.Errorf("%s present in body %v; must be omitted when unset", k, body)
+		}
+	}
+}

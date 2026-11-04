@@ -757,3 +757,50 @@ func TestUnknownResponseFieldsTolerated(t *testing.T) {
 		t.Errorf("known fields must still deserialize: %+v", sent)
 	}
 }
+
+func TestSendPushRichFields(t *testing.T) {
+	m := newMockAPI(t, always(jsonStub(202, acceptedMessageWA)))
+	c := newTestClient(t, m)
+	actions := []map[string]any{
+		{"id": "open", "title": "Open", "url": "https://acme.example/o/1"},
+		{"title": "Dismiss"},
+	}
+	mustSend(t, c, MessageSendParams{
+		Channel:     "push",
+		To:          map[string]any{"client_id": "cust_001"},
+		Content:     map[string]any{"title": "Shipped", "body": "On its way"},
+		ImageURL:    "https://acme.example/img.png",
+		Actions:     actions,
+		IOSCategory: "ORDER_UPDATE",
+	})
+	body := m.lastCall(t).jsonBody(t)
+	if body["image_url"] != "https://acme.example/img.png" {
+		t.Errorf("image_url = %v", body["image_url"])
+	}
+	if body["ios_category"] != "ORDER_UPDATE" {
+		t.Errorf("ios_category = %v", body["ios_category"])
+	}
+	wantActions := []any{
+		map[string]any{"id": "open", "title": "Open", "url": "https://acme.example/o/1"},
+		map[string]any{"title": "Dismiss"},
+	}
+	if !reflect.DeepEqual(body["actions"], wantActions) {
+		t.Errorf("actions = %v, want %v", body["actions"], wantActions)
+	}
+}
+
+func TestSendPushRichFieldsOmittedByDefault(t *testing.T) {
+	m := newMockAPI(t, always(jsonStub(202, acceptedMessageWA)))
+	c := newTestClient(t, m)
+	mustSend(t, c, MessageSendParams{
+		Channel: "push",
+		To:      map[string]any{"client_id": "cust_001"},
+		Content: map[string]any{"body": "On its way"},
+	})
+	body := m.lastCall(t).jsonBody(t)
+	for _, k := range []string{"image_url", "actions", "ios_category"} {
+		if _, ok := body[k]; ok {
+			t.Errorf("%s present in body %v; must be omitted when unset", k, body)
+		}
+	}
+}
