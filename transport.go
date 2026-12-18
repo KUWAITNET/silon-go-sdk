@@ -206,7 +206,7 @@ func (c *Client) retryDelay(respHeaders http.Header, attempt int) time.Duration 
 // parseRetryAfter returns the seconds the server asked us to wait before
 // retrying, if advertised. It reads the standard Retry-After header
 // (delta-seconds or HTTP-date) and falls back to the IETF draft
-// RateLimit-Reset header, which Silon sends as a Unix epoch on throttled
+// RateLimit-Reset header, which Silon sends as delta-seconds on throttled
 // endpoints.
 func parseRetryAfter(h http.Header) *float64 {
 	if retryAfter := h.Get("Retry-After"); retryAfter != "" {
@@ -223,7 +223,10 @@ func parseRetryAfter(h http.Header) *float64 {
 	if reset := h.Get("RateLimit-Reset"); reset != "" {
 		if epoch, err := strconv.ParseFloat(reset, 64); err == nil {
 			now := float64(time.Now().UnixMilli()) / 1000.0
-			v := math.Max(0.0, epoch-now)
+			v := math.Max(0.0, epoch)
+			if epoch >= 1e9 {
+				v = math.Max(0.0, epoch-now)
+			}
 			return &v
 		}
 		return nil

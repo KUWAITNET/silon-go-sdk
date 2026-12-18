@@ -451,7 +451,7 @@ endpoint, err := client.WebhookEndpoints.Create(ctx, silon.WebhookEndpointCreate
 | `client.Messages` | `Send`, `SendBatch`, `Retrieve`, `Cancel` |
 | `client.Broadcasts` | `Create`, `Retrieve`, `Deliveries` (paginated), `Cancel` |
 | `client.OTP` | `Send`, `Verify` |
-| `client.Clients` | `ListPage` (paginated), `List` (deprecated), `Create`, `Retrieve`, `Update`, `Replace`, `Delete` |
+| `client.Clients` | `ListPage` (paginated), `List` (deprecated), `Create`, `Retrieve`, `Update`, `Replace`, `Delete`, `GetConsent`, `RecordConsent` |
 | `client.ClientGroups` | `ListPage` (paginated), `List` (deprecated), `Create`, `Retrieve`, `Update`, `Replace`, `Delete` |
 | `client.Bulk` | `List`, `Retrieve`, `Send` (deprecated), `Files.List`, `Files.Upload`, `Recipients.Retrieve` |
 | `client.Reports` | `Messages`, `Channels`, `Clients`, `Users`, `Bulks`, `SpecificBulks`, `Subscriptions`, `AWSUsage`, `Balance` |
@@ -518,6 +518,16 @@ for page.HasNextPage() {
 check `HasNextPage` first. `All` fetches each next page only when the
 iteration reaches it and yields a single non-nil error (then stops) if a
 page fetch fails.
+
+## OTP and rate limits
+
+For Android SMS Retriever, include the 11-character app signature hash
+(`app_hash` on the wire) when sending an OTP. If the purpose enables
+`return_code`, treat the returned `code` as a secret string. Preserve leading
+zeros and avoid logging it. Idempotent replays omit the code.
+
+Silon sends `RateLimit-Reset` in seconds until reset. The SDK gives
+`Retry-After` precedence when both headers are present.
 
 ## Errors
 

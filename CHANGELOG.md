@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
+
+- Read and record CRM consent grants and withdrawals, including consent data on client profiles.
+- Support Android SMS Retriever app hashes and optional OTP codes. Keep codes private. Idempotent replays omit them.
+- Expose additional webhook fields for security, devices, payments and cancellations.
+- Interpret Silon's `RateLimit-Reset` as seconds remaining and retain support for legacy timestamps.
 
 - Default retry budget raised from 2 retries to **6**, and the per-attempt
   backoff cap from 8s to 30s — about 31s of total coverage

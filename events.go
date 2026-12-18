@@ -22,7 +22,7 @@ const eventsPath = "/api/v1/events"
 //     itself, exactly as Conversations.Get returns it.
 //
 // This is a flattened union of all of those, so every field is optional —
-// branch on the parent envelope's Type. ID is a string on every type.
+// branch on the parent envelope's Type. ID is a string when present.
 type EventData struct {
 	ID          *string    `json:"id,omitempty"`
 	Object      *string    `json:"object,omitempty"`
@@ -69,6 +69,35 @@ type EventData struct {
 	PreviousStatus     *string    `json:"previous_status,omitempty"`
 	Reason             *string    `json:"reason,omitempty"`
 	PreviousAssigneeID *int       `json:"previous_assignee_id,omitempty"`
+
+	Amount        *string    `json:"amount,omitempty"`
+	TaxAmount     *string    `json:"tax_amount,omitempty"`
+	Total         *string    `json:"total,omitempty"`
+	TaxRate       *string    `json:"tax_rate,omitempty"`
+	Currency      *string    `json:"currency,omitempty"`
+	Description   *string    `json:"description,omitempty"`
+	URL           *string    `json:"url,omitempty"`
+	CustomerName  *string    `json:"customer_name,omitempty"`
+	CustomerEmail *string    `json:"customer_email,omitempty"`
+	CustomerPhone *string    `json:"customer_phone,omitempty"`
+	ExpiresAt     *time.Time `json:"expires_at,omitempty"`
+	PaidAt        *time.Time `json:"paid_at,omitempty"`
+	CancelledAt   *time.Time `json:"cancelled_at,omitempty"`
+	SendAt        *time.Time `json:"send_at,omitempty"`
+	CanceledAt    *time.Time `json:"canceled_at,omitempty"`
+	Application   *string    `json:"application,omitempty"`
+	Platform      *string    `json:"platform,omitempty"`
+	TokenSuffix   *string    `json:"token_suffix,omitempty"`
+	Active        *bool      `json:"active,omitempty"`
+	Method        *string    `json:"method,omitempty"`
+	MembershipID  *int64     `json:"membership_id,omitempty"`
+	Role          *string    `json:"role,omitempty"`
+	KeyID         *int64     `json:"key_id,omitempty"`
+	AccountID     *int64     `json:"account_id,omitempty"`
+	ObjectType    *string    `json:"object_type,omitempty"`
+	ObjectID      *string    `json:"object_id,omitempty"`
+	Action        *string    `json:"action,omitempty"`
+	Fields        []string   `json:"fields,omitempty"`
 }
 
 // Event is an event envelope — the exact JSON returned by the Events API

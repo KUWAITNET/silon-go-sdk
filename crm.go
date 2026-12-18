@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strconv"
+	"time"
 )
 
 const (
@@ -24,8 +25,43 @@ const (
 	clientGroupsLegacyPath = "/api/v1/crm/group/"
 )
 
+// ClientConsent is one effective grant for a purpose and channel.
+type ClientConsent struct {
+	Purpose       string    `json:"purpose"`
+	Channel       string    `json:"channel"`
+	Basis         string    `json:"basis"`
+	Source        string    `json:"source"`
+	PolicyVersion string    `json:"policy_version"`
+	ConsentedAt   time.Time `json:"consented_at"`
+}
+
+// ClientConsentParams records a grant unless Withdraw is true.
+type ClientConsentParams struct {
+	Purpose       string `json:"purpose"`
+	Channel       string `json:"channel,omitempty"`
+	Basis         string `json:"basis,omitempty"`
+	PolicyVersion string `json:"policy_version,omitempty"`
+	Withdraw      bool   `json:"withdraw,omitempty"`
+}
+
+// GetConsent lists current grants, newest first.
+func (s *ClientsService) GetConsent(ctx context.Context, clientID string) ([]ClientConsent, error) {
+	var out []ClientConsent
+	err := s.client.get(ctx, clientsPath+url.PathEscape(clientID)+"/consent/", nil, &out)
+	return out, err
+}
+
+// RecordConsent appends a grant or withdrawal and returns the effective grants.
+func (s *ClientsService) RecordConsent(ctx context.Context, clientID string, params ClientConsentParams) ([]ClientConsent, error) {
+	var out []ClientConsent
+	err := s.client.post(ctx, clientsPath+url.PathEscape(clientID)+"/consent/", params, nil, &out)
+	return out, err
+}
+
 // ClientProfile is a CRM contact (/api/v1/crm/clients/).
 type ClientProfile struct {
+	Consents []ClientConsent `json:"consents,omitempty"`
+
 	// ClientID is your stable identifier for this contact — the value
 	// passed as to.client_id (or inside an audience) when sending a
 	// message. Set once; immutable on update.

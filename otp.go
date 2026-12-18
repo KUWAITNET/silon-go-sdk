@@ -30,6 +30,9 @@ type OTPSendParams struct {
 	// ignored.
 	To map[string]any
 
+	// AppHash is the optional Android SMS Retriever app hash.
+	AppHash string
+
 	// IdempotencyKey is sent as the Idempotency-Key header. When empty, a
 	// UUIDv4 is generated — the header is ALWAYS sent, and the same value
 	// is replayed on every retry attempt, so a retry can never double-send.
@@ -64,6 +67,9 @@ type OTPSendResult struct {
 
 	// TaskIDs are tracking ids for the dispatched send(s); usually one.
 	TaskIDs []string `json:"task_ids,omitempty"`
+
+	// Code is empty on replays and unless the purpose opts in. Never log it.
+	Code string `json:"code,omitempty"`
 }
 
 // OTPVerifyParams are the parameters for OTPService.Verify.
@@ -132,6 +138,9 @@ func (s *OTPService) Send(ctx context.Context, params OTPSendParams) (*OTPSendRe
 		key = newUUID()
 	}
 	body := map[string]any{"purpose": params.Purpose, "to": params.To}
+	if params.AppHash != "" {
+		body["app_hash"] = params.AppHash
+	}
 	var out OTPSendResult
 	if err := s.client.post(ctx, otpSendPath, body,
 		map[string]string{"Idempotency-Key": key}, &out); err != nil {

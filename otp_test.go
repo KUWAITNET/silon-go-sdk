@@ -25,6 +25,7 @@ var otpMultiChannelSendResponse = map[string]any{
 	"channels":   []any{"email", "whatsapp"},
 	"livemode":   true,
 	"task_ids":   []any{"t1", "t2"},
+	"code":       "001234",
 }
 
 func TestOTPSendMultiChannelReturnsOneOTPIDForEveryCopy(t *testing.T) {
@@ -33,6 +34,7 @@ func TestOTPSendMultiChannelReturnsOneOTPIDForEveryCopy(t *testing.T) {
 
 	result, err := c.OTP.Send(t.Context(), OTPSendParams{
 		Purpose: "login",
+		AppHash: "AbCdEf123+/",
 		To:      map[string]any{"email": "a@b.c", "phone_number": "+96512345678"},
 	})
 	if err != nil {
@@ -42,12 +44,16 @@ func TestOTPSendMultiChannelReturnsOneOTPIDForEveryCopy(t *testing.T) {
 	if result.OTPID != "018f7c2e-0000-7000-8000-000000000001" || result.Channel != "email" {
 		t.Errorf("result = %+v", result)
 	}
+	if result.Code != "001234" {
+		t.Error("missing returned code")
+	}
 	if !reflect.DeepEqual(result.Channels, []string{"email", "whatsapp"}) {
 		t.Errorf("Channels = %v", result.Channels)
 	}
 	want := map[string]any{
-		"purpose": "login",
-		"to":      map[string]any{"email": "a@b.c", "phone_number": "+96512345678"},
+		"purpose":  "login",
+		"app_hash": "AbCdEf123+/",
+		"to":       map[string]any{"email": "a@b.c", "phone_number": "+96512345678"},
 	}
 	if got := m.lastCall(t).jsonBody(t); !reflect.DeepEqual(got, want) {
 		t.Errorf("body = %v, want %v", got, want)

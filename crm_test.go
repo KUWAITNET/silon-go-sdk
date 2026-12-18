@@ -450,3 +450,18 @@ func TestClientsListPageWalksAllPages(t *testing.T) {
 		t.Errorf("second request query = %v", last.query)
 	}
 }
+
+func TestClientConsent(t *testing.T) {
+	m := newMockAPI(t, always(jsonStub(200, []any{})))
+	c := newTestClient(t, m)
+	const path = "/api/v1/crm/clients/cust_001/consent/"
+	rows, err := c.Clients.GetConsent(t.Context(), "cust_001")
+	if err != nil || rows == nil || m.lastCall(t).path != path || m.lastCall(t).method != "GET" {
+		t.Fatalf("get consent: %v", err)
+	}
+	rows, err = c.Clients.RecordConsent(t.Context(), "cust_001", ClientConsentParams{Purpose: "marketing", Withdraw: true})
+	req := m.lastCall(t)
+	if err != nil || rows == nil || req.path != path || req.method != "POST" || !reflect.DeepEqual(req.jsonBody(t), map[string]any{"purpose": "marketing", "withdraw": true}) {
+		t.Fatalf("record consent: %v", err)
+	}
+}

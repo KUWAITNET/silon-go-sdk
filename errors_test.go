@@ -227,6 +227,15 @@ func TestRetryAfterHTTPDate(t *testing.T) {
 	}
 }
 
+func TestRateLimitResetSeconds(t *testing.T) {
+	m := newMockAPI(t, always(jsonStubH(429, map[string]any{},
+		map[string]string{"RateLimit-Reset": "17"})))
+	apiErr := asAPIError(t, retrieveErr(t, m))
+	if apiErr.RetryAfter == nil || *apiErr.RetryAfter != 17 {
+		t.Error("expected 17 seconds from RateLimit-Reset")
+	}
+}
+
 func TestRateLimitResetEpoch(t *testing.T) {
 	reset := fmt.Sprint(time.Now().Unix() + 7)
 	m := newMockAPI(t, always(jsonStubH(429, map[string]any{},
